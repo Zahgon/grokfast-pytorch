@@ -9,44 +9,18 @@ from torch.optim.optimizer import Optimizer
 # functions
 
 def exists(val):
-    return val is not None
+    pass
 
 # tensor helpers
 
 def log(t, eps = 1e-20):
-    return t.clamp(min = eps).log()
+    pass
 
 def entropy(prob):
-    return (-prob * log(prob)).sum(dim = -1)
+    pass
 
 def spectral_entropy_reg_loss_hook(optimizer, *args, **kwargs):
-    loss = torch.tensor(0.).requires_grad_()
-
-    for param_group in optimizer.param_groups:
-        if not param_group['add_spectral_entropy_reg']:
-            continue
-
-        weight = param_group['spectral_entropy_reg_weight']
-        use_svd_lowrank = param_group['use_svd_lowrank']
-        svd_lowrank_kwargs = param_group['svd_lowrank_kwargs']
-
-        for param in param_group['params']:
-            if param.ndim < 2:
-                continue
-
-            *_, row, col = param.shape
-            reshaped_param = param.reshape(-1, row, col)
-
-            if not use_svd_lowrank:
-                singular_values = torch.linalg.svdvals(reshaped_param)
-            else:
-                _, singular_values, _ = torch.svd_lowrank(reshaped_param, **svd_lowrank_kwargs)
-
-            spectral_prob = singular_values.softmax(dim = -1)
-            spectral_entropy = entropy(spectral_prob).sum()
-            loss = loss + spectral_entropy
-
-    (loss * weight).backward()
+    pass
 
 # class
 
@@ -111,18 +85,13 @@ class GrokFastAdamW(Optimizer):
         self.register_step_pre_hook(partial(spectral_entropy_reg_loss_hook, self))
 
     def turn_on_grokfast(self):
-        for group in self.param_groups:
-            group['grokfast'] = True
+        pass
 
     def turn_off_grokfast(self):
-        for group in self.param_groups:
-            group['grokfast'] = False
+        pass
 
     def clear_grokfast_state(self):
-        for group in self.param_groups:
-            for p in filter(lambda p: exists(p.grad), group['params']):
-                state = self.state[p]
-                state.pop('grok_exp_avg', None)
+        pass
 
     @torch.no_grad()
     def step(
@@ -130,87 +99,4 @@ class GrokFastAdamW(Optimizer):
         closure: Callable | None = None
     ):
 
-        loss = None
-        if exists(closure):
-            with torch.enable_grad():
-                loss = closure()
-
-        for group in self.param_groups:
-            for p in filter(lambda p: exists(p.grad), group['params']):
-
-                grad, lr, wd, regen_rate, beta1, beta2, eps, grokfast, grokfast_after_step, alpha, lamb, state, init_lr = p.grad, group['lr'], group['weight_decay'], group['regen_reg_rate'], *group['betas'], group['eps'], group['grokfast'], group['grokfast_after_step'], group['grokfast_alpha'], group['grokfast_lamb'], self.state[p], self._init_lr
-
-                # decoupled weight decay
-
-                if wd > 0.:
-                    p.mul_(1. - lr / init_lr * wd)
-
-                # regenerative regularization - ICLR 2024
-                # https://openreview.net/forum?id=lyoOWX0e0O
-
-                if regen_rate > 0. and 'param_init' in state:
-                    param_init = state['param_init']
-
-                    p.lerp_(param_init, lr / init_lr * regen_rate)
-
-                # init state if needed
-
-                if len(state) == 0:
-                    state['steps'] = 0
-                    state['exp_avg'] = torch.zeros_like(grad)
-                    state['exp_avg_sq'] = torch.zeros_like(grad)
-
-                    if regen_rate > 0.:
-                        state['param_init'] = p.data.clone()
-
-                # get some of the states
-
-                exp_avg, exp_avg_sq, steps = state['exp_avg'], state['exp_avg_sq'], state['steps']
-
-                steps += 1
-
-                # should grokfast
-
-                should_grokfast = grokfast and steps > grokfast_after_step and lamb > 0
-
-                # take care of grok fast if turned on
-
-                if should_grokfast:
-
-                    if 'grok_exp_avg' not in state:
-                        # maintain an ema of the grad
-                        # for amplifying slow gradients, as paper claims it accelerates generalization
-
-                        state['grok_exp_avg'] = grad.clone()
-
-                    grok_exp_avg = state['grok_exp_avg']
-
-                    # update grok exp avg
-
-                    grok_exp_avg.lerp_(grad, 1. - alpha)
-
-                    # appendix C - line 24 of https://arxiv.org/html/2405.20233v2
-
-                    grad.add_(grok_exp_avg, alpha = lamb)
-
-                # bias corrections
-
-                bias_correct1 = 1. - beta1 ** steps
-                bias_correct2 = 1. - beta2 ** steps
-
-                # decay running averages
-
-                exp_avg.lerp_(grad, 1. - beta1)
-                exp_avg_sq.lerp_(grad * grad, 1. - beta2)
-
-                # adam
-
-                update = -lr * (exp_avg / bias_correct1) / (exp_avg_sq / bias_correct2).sqrt().clamp(min = eps)
-
-                p.add_(update)
-
-                # increment steps
-
-                state['steps'] = steps
-
-        return loss
+        pass
